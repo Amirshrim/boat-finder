@@ -59,7 +59,10 @@ def get_detector() -> BoatDetector:
     if boat_detector is None:
         try:
             print("Initializing BoatDetector...")
-            boat_detector = BoatDetector(confidence_threshold=0.9)
+            yolo_model = os.getenv('YOLO_MODEL')
+            if yolo_model:
+                print(f"Using YOLO model from YOLO_MODEL env: {yolo_model}")
+            boat_detector = BoatDetector(confidence_threshold=0.9, model=yolo_model)
             print("BoatDetector initialized successfully")
         except Exception as e:
             print(f"Error initializing BoatDetector: {e}")

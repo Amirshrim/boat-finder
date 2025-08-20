@@ -28,13 +28,14 @@ class BoatDetector:
     Designed to be conservative - only flags images as "no boat" when very confident.
     """
     
-    def __init__(self, confidence_threshold: float = 0.9):
+    def __init__(self, confidence_threshold: float = 0.9, model: Optional[str] = None):
         """
         Initialize the boat detector.
         
         Args:
             confidence_threshold: Threshold for classifying as "no boat" (0-1)
                                 Higher values = more conservative (fewer false negatives)
+            model: YOLO model name or path. If None, will auto-pick the strongest available local weights.
         """
         self.confidence_threshold = confidence_threshold
         self.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
@@ -42,16 +43,30 @@ class BoatDetector:
         # Load YOLO model for object detection
         try:
             print("Loading YOLO model for boat detection...")
-            self.yolo_model = YOLO('yolov8n.pt')  # Lightweight YOLOv8 nano model
+            # If a model is provided, try to use it directly (path or known model name)
+            if model:
+                self.yolo_model = YOLO(model)
+            else:
+                # Prefer strongest available local weights to avoid network download
+                root_dir = Path(__file__).resolve().parents[2]
+                candidate_names = [
+                    'yolov8x.pt', 'yolov8l.pt', 'yolov8m.pt', 'yolov8s.pt', 'yolov8n.pt'
+                ]
+                selected_path: Optional[str] = None
+                for name in candidate_names:
+                    p = root_dir / name
+                    if p.exists():
+                        selected_path = str(p)
+                        break
+                if selected_path is None:
+                    # Fall back to a stronger default name; may download if not cached
+                    selected_path = 'yolov8s.pt'
+                self.yolo_model = YOLO(selected_path)
         except Exception as e:
             print(f"Warning: Could not load YOLO model: {e}")
             self.yolo_model = None
         
-        # Load pre-trained ResNet18 for additional features
-        self.resnet_model = resnet18(weights=ResNet18_Weights.IMAGENET1K_V1)
-        self.resnet_model.eval()
-        self.resnet_model.to(self.device)
-        
+
         # Image preprocessing for ResNet
         self.transform = transforms.Compose([
             transforms.Resize((224, 224)),
@@ -81,7 +96,14 @@ class BoatDetector:
             
         try:
             # Run YOLO inference
-            results = self.yolo_model(image_path, verbose=False)
+            results = self.yolo_model(
+                image_path,
+                imgsz=1280,      # higher resolution to catch small sails
+                conf=0.15,       # lower confidence threshold
+                iou=0.5,
+                agnostic_nms=True,
+                verbose=False
+            )
             
             detected_objects = []
             boat_confidence = 0.0
@@ -133,7 +155,12 @@ class BoatDetector:
         # Check class name for boat-related terms
         boat_keywords = [
             'boat', 'ship', 'vessel', 'yacht', 'sailboat', 'motorboat',
-            'catamaran', 'dinghy', 'ferry', 'cruise', 'naval'
+            'catamaran', 'dinghy', 'ferry', 'cruise', 'naval',
+            # Expanded to catch small sails and related gear
+            'sail', 'mainsail', 'jib', 'spinnaker',
+            'windsurf', 'windsurfer', 'sailboard',
+            'kite', 'kitesurf', 'kiteboard', 'kiteboarder',
+            'mast', 'boom'
         ]
         
         class_name_lower = class_name.lower()
@@ -292,7 +319,7 @@ class BoatDetector:
             detected_objects, yolo_boat_confidence = self.detect_objects_yolo(image_path)
             
             # If YOLO confidently detects a boat, we're done
-            if yolo_boat_confidence > 0.5:  # Higher threshold for YOLO detection to be more accurate
+            if yolo_boat_confidence > 0.35:  # Slightly lower threshold to catch small sails/kites
                 return True, yolo_boat_confidence, {
                     "yolo_boat_confidence": yolo_boat_confidence,
                     "detected_objects": detected_objects,

@@ -187,6 +187,11 @@ Examples:
     )
     
     parser.add_argument(
+        '--model',
+        help='YOLO model name or path (e.g., yolov8x.pt or /path/to/weights.pt). If omitted, uses the strongest available local weights.'
+    )
+    
+    parser.add_argument(
         '--move-no-boat',
         help='Directory to move images without boats to'
     )
@@ -221,7 +226,7 @@ Examples:
     
     # Initialize detector
     print(f"Initializing boat detector (threshold: {args.threshold})...")
-    detector = BoatDetector(confidence_threshold=args.threshold)
+    detector = BoatDetector(confidence_threshold=args.threshold, model=args.model)
     
     # Analyze images
     print("Analyzing images...")
