@@ -1,0 +1,7 @@
+*.pyc
+
+# Ignore generated static image content
+src/web/static/uploads/*
+src/web/static/annotated/*
+
+.venv/
