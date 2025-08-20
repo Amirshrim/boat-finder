@@ -1,0 +1,22 @@
+[project]
+name = "boat-empty-detector"
+version = "0.1.0"
+description = "Detect images that do not contain boats using conservative AI analysis"
+readme = "README.md"
+requires-python = ">=3.8"
+dependencies = [
+    "torch>=2.0.0",
+    "torchvision>=0.15.0",
+    "pillow>=9.0.0",
+    "numpy>=1.21.0",
+    "opencv-python>=4.5.0",
+    "tqdm>=4.64.0",
+    "argparse",
+    "ultralytics>=8.0.0",
+    "requests>=2.25.0",
+    "fastapi>=0.104.0",
+    "uvicorn[standard]>=0.24.0",
+    "python-multipart>=0.0.6",
+    "jinja2>=3.1.0",
+    "aiofiles>=23.0.0",
+]
